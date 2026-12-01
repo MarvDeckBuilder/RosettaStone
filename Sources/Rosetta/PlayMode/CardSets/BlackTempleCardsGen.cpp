@@ -817,6 +817,10 @@ void BlackTempleCardsGen::AddPaladin(std::map<std::string, CardDef>& cards)
     // GameTag:
     // - BATTLECRY = 1
     // --------------------------------------------------------
+    cardDef.ClearData();
+    cardDef.power.AddPowerTask(
+        std::make_shared<AddEnchantmentTask>("BT_020e", EntityType::PLAYER));
+    cards.emplace("BT_020", cardDef);
 
     // ---------------------------------------- SPELL - PALADIN
     // [BT_024] Libram of Hope - COST:9
@@ -2954,6 +2958,17 @@ void BlackTempleCardsGen::AddNeutralNonCollect(
     // --------------------------------------------------------
     // Text: Reduced Cost.
     // --------------------------------------------------------
+    cardDef.ClearData();
+    {
+        auto aura = std::make_shared<Aura>(
+            AuraType::HAND, EffectList{ Effects::ReduceCost(1) });
+        aura->condition = std::make_shared<SelfCondition>([](Playable* card) {
+            return card->card->GetCardType() == CardType::SPELL &&
+                   card->card->name.starts_with("Libram of ");
+        });
+        cardDef.power.AddAura(aura);
+    }
+    cards.emplace("BT_020e", cardDef);
 
     // ---------------------------------- ENCHANTMENT - NEUTRAL
     // [BT_026e] Aldor Truthseeker - COST:0

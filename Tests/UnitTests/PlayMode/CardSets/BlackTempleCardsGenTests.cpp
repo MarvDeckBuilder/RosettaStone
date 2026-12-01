@@ -1130,6 +1130,67 @@ TEST_CASE("[Paladin : Weapon] - BT_018 : Underlight Angling Rod")
     CHECK_EQ(curHand[0]->card->GetRace(), Race::MURLOC);
 }
 
+TEST_CASE("[Paladin : Minion] - BT_020 : Aldor Attendant")
+{
+    GameConfig config;
+    config.formatType = FormatType::WILD;
+    config.player1Class = CardClass::PALADIN;
+    config.player2Class = CardClass::PALADIN;
+    config.startPlayer = PlayerType::PLAYER1;
+    config.doFillDecks = false;
+    config.autoRun = false;
+
+    Game game(config);
+    game.Start();
+    game.ProcessUntil(Step::MAIN_ACTION);
+
+    auto* player = game.GetCurrentPlayer();
+    auto* opponent = game.GetOpponentPlayer();
+    player->SetTotalMana(10);
+    player->SetUsedMana(0);
+
+    auto* attendant = Cards::FindCardByID("BT_020");
+    auto* wisdom = Cards::FindCardByID("BT_025");
+    const auto inHand = Generic::DrawCard(player, wisdom);
+    const auto opposingLibram = Generic::DrawCard(opponent, wisdom);
+    const auto otherSpell =
+        Generic::DrawCard(player, Cards::FindCardByID("EX1_363"));
+    const int otherSpellCost = otherSpell->GetCost();
+
+    auto* deck = player->GetDeckZone();
+    const auto inDeck =
+        Entity::GetFromCard(player, Cards::FindCardByID("BT_024"));
+    deck->Add(inDeck);
+    CHECK_EQ(inHand->GetCost(), 2);
+
+    game.Process(
+        player, PlayCardTask::Minion(Generic::DrawCard(player, attendant)));
+    CHECK_EQ(inHand->GetCost(), 1);
+    game.Process(
+        player, PlayCardTask::Minion(Generic::DrawCard(player, attendant)));
+    CHECK_EQ(inHand->GetCost(), 0);
+
+    // A third Battlecry exercises the zero floor after the discounts exceed 2.
+    game.Process(
+        player, PlayCardTask::Minion(Generic::DrawCard(player, attendant)));
+    CHECK_EQ(player->GetFieldZone()->GetCount(), 3);
+    CHECK_EQ(inHand->GetCost(), 0);
+    CHECK_EQ(otherSpell->GetCost(), otherSpellCost);
+    CHECK_EQ(opposingLibram->GetCost(), 2);
+
+    game.Process(player, EndTurnTask());
+    game.ProcessUntil(Step::MAIN_ACTION);
+    game.Process(opponent, EndTurnTask());
+    game.ProcessUntil(Step::MAIN_ACTION);
+
+    CHECK_EQ(inDeck->GetZoneType(), ZoneType::HAND);
+    CHECK_EQ(inDeck->GetCost(), 6);
+
+    const int manaBefore = player->GetRemainingMana();
+    game.Process(player, PlayCardTask::SpellTarget(inDeck, player->GetHero()));
+    CHECK_EQ(player->GetRemainingMana(), manaBefore - 6);
+}
+
 // ---------------------------------------- SPELL - PALADIN
 // [BT_024] Libram of Hope - COST:9
 // - Set: BLACK_TEMPLE, Rarity: Epic
