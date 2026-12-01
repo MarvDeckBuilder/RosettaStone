@@ -2962,9 +2962,11 @@ void BlackTempleCardsGen::AddNeutralNonCollect(
     {
         auto aura = std::make_shared<Aura>(
             AuraType::HAND, EffectList{ Effects::ReduceCost(1) });
-        aura->condition = std::make_shared<SelfCondition>([](Playable* card) {
-            return card->card->GetCardType() == CardType::SPELL &&
-                   card->card->name.starts_with("Libram of ");
+        aura->condition = std::make_shared<SelfCondition>([](Playable* playable) {
+            // Wild Librams in the bundled card data, including Corrupted Judgment.
+            const auto& id = playable->card->id;
+            return id == "BT_011" || id == "BT_024" || id == "BT_025" ||
+                   id == "YOP_011" || id == "YOP_011t";
         });
         cardDef.power.AddAura(aura);
     }
