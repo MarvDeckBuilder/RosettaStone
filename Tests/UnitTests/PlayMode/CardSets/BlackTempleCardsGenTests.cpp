@@ -1130,6 +1130,86 @@ TEST_CASE("[Paladin : Weapon] - BT_018 : Underlight Angling Rod")
     CHECK_EQ(curHand[0]->card->GetRace(), Race::MURLOC);
 }
 
+TEST_CASE("[Paladin : Minion] - BT_020 : Aldor Attendant")
+{
+    GameConfig config;
+    config.formatType = FormatType::WILD;
+    config.player1Class = CardClass::PALADIN;
+    config.player2Class = CardClass::WARLOCK;
+    config.startPlayer = PlayerType::PLAYER1;
+    config.doFillDecks = false;
+    config.autoRun = false;
+
+    Game game(config);
+    game.Start();
+    game.ProcessUntil(Step::MAIN_ACTION);
+
+    auto* player = game.GetCurrentPlayer();
+    auto* opponent = game.GetOpponentPlayer();
+    player->SetTotalMana(10);
+    player->SetUsedMana(0);
+
+    auto* attendant = Cards::FindCardByID("BT_020");
+    auto* wisdom = Cards::FindCardByID("BT_025");
+    const auto inHand = Generic::DrawCard(player, wisdom);
+    const auto opposingLibram = Generic::DrawCard(opponent, wisdom);
+    const auto otherSpell =
+        Generic::DrawCard(player, Cards::FindCardByID("EX1_363"));
+    const int otherSpellCost = otherSpell->GetCost();
+    const auto justice =
+        Generic::DrawCard(player, Cards::FindCardByID("BT_011"));
+    const auto judgment =
+        Generic::DrawCard(player, Cards::FindCardByID("YOP_011"));
+    const auto corruptedJudgment =
+        Generic::DrawCard(player, Cards::FindCardByID("YOP_011t"));
+
+    auto* deck = player->GetDeckZone();
+    const auto inDeck =
+        Entity::GetFromCard(player, Cards::FindCardByID("BT_024"));
+    deck->Add(inDeck);
+    CHECK_EQ(inHand->GetCost(), 2);
+
+    game.Process(
+        player, PlayCardTask::Minion(Generic::DrawCard(player, attendant)));
+    CHECK_EQ(inHand->GetCost(), 1);
+    CHECK_EQ(justice->GetCost(), 4);
+    CHECK_EQ(judgment->GetCost(), 6);
+    CHECK_EQ(corruptedJudgment->GetCost(), 6);
+    game.Process(
+        player, PlayCardTask::Minion(Generic::DrawCard(player, attendant)));
+    CHECK_EQ(inHand->GetCost(), 0);
+
+    // A third Battlecry exercises the zero floor after the discounts exceed 2.
+    game.Process(
+        player, PlayCardTask::Minion(Generic::DrawCard(player, attendant)));
+    CHECK_EQ(player->GetFieldZone()->GetCount(), 3);
+    CHECK_EQ(inHand->GetCost(), 0);
+    CHECK_EQ(otherSpell->GetCost(), otherSpellCost);
+    CHECK_EQ(opposingLibram->GetCost(), 2);
+
+    game.Process(player, EndTurnTask());
+    game.ProcessUntil(Step::MAIN_ACTION);
+    opponent->SetTotalMana(10);
+    opponent->SetUsedMana(0);
+    const auto twistingNether =
+        Generic::DrawCard(opponent, Cards::FindCardByID("EX1_312"));
+    game.Process(opponent, PlayCardTask::Spell(twistingNether));
+    REQUIRE_EQ(player->GetFieldZone()->GetCount(), 0);
+    CHECK_EQ(justice->GetCost(), 2);
+    CHECK_EQ(judgment->GetCost(), 4);
+    CHECK_EQ(corruptedJudgment->GetCost(), 4);
+
+    game.Process(opponent, EndTurnTask());
+    game.ProcessUntil(Step::MAIN_ACTION);
+
+    CHECK_EQ(inDeck->GetZoneType(), ZoneType::HAND);
+    CHECK_EQ(inDeck->GetCost(), 6);
+
+    const int manaBefore = player->GetRemainingMana();
+    game.Process(player, PlayCardTask::SpellTarget(inDeck, player->GetHero()));
+    CHECK_EQ(player->GetRemainingMana(), manaBefore - 6);
+}
+
 // ---------------------------------------- SPELL - PALADIN
 // [BT_024] Libram of Hope - COST:9
 // - Set: BLACK_TEMPLE, Rarity: Epic
